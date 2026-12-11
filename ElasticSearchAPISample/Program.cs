@@ -4,7 +4,7 @@ using Nest;
 var builder = WebApplication.CreateBuilder(args);
 
 // -----------------------------
-// سرویس‌ها
+// Services
 // -----------------------------
 
 builder.Services.AddControllers();
@@ -14,7 +14,7 @@ builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
 // -----------------------------
-// کانفیگ اتصال Elasticsearch
+// Connection test to Elasticsearch
 // -----------------------------
 var settings = new ConnectionSettings(new Uri("http://localhost:9200"))
     .BasicAuthentication("elastic", "changeme")
@@ -52,16 +52,16 @@ app.MapGet("/test", async (IElasticClient es) =>
 });
 
 // -----------------------------
-// اضافه کردن یک محصول تکی
+// Add single product
 // -----------------------------
 app.MapPost("/products", async (IElasticClient es, Product product) =>
 {
     product.NameSuggest = new CompletionField
     {
-        Input = new[] { product.Name } // فقط Input، هیچ Contextی
+        Input = new[] { product.Name } 
     };
 
-    // IndexDocumentAsync → اضافه کردن یک سند (Document) به ایندکس
+    // IndexDocumentAsync
     var response = await es.IndexDocumentAsync(product);
     return response.IsValid ? Results.Ok(product) : Results.Problem(response.DebugInformation);
 });
@@ -76,12 +76,12 @@ app.MapPost("/products/bulk", async (IElasticClient es, List<Product> products) 
         product.NameSuggest = new CompletionField
         {
             Input = product.Name
-                    .Split(' ', StringSplitOptions.RemoveEmptyEntries) // هر کلمه جدا
-                    .Concat(new[] { product.Name }) // کل رشته هم به Input اضافه شود
+                    .Split(' ', StringSplitOptions.RemoveEmptyEntries) // seperate each word
+                    .Concat(new[] { product.Name })
                     .ToArray()
         };
     }
-    // BulkAsync → اضافه کردن چند سند یکجا (سریع‌تر)
+    // BulkAsync 
     var bulkResponse = await es.BulkAsync(b => b
         .Index("products")
         .IndexMany(products)
@@ -100,7 +100,7 @@ app.MapPost("/products/bulk", async (IElasticClient es, List<Product> products) 
 });
 
 // -----------------------------
-// جستجو محصول با Partial Match و فیلتر قیمت و Paging
+//Pagination and price filtering , search by partial match
 // -----------------------------
 app.MapGet("/products/search", async (IElasticClient es, string name, int page = 1, int pageSize = 10, double? maxPrice = null) =>
 {
@@ -115,20 +115,20 @@ app.MapGet("/products/search", async (IElasticClient es, string name, int page =
         )
     );
 
-    // گرفتن Id های پیشنهادی
+    //Get suggested Ids
     var suggestedNames = suggestResponse.Suggest["name-suggest"]
         .SelectMany(s => s.Options)
         .Select(o => o.Text)
         .ToList();
 
-    // سپس جستجوی اصلی با Paging + Filter
+    //search by pagination and filter
     var response = await es.SearchAsync<Product>(s => s
      .From((page - 1) * pageSize)
      .Size(pageSize)
      .Query(q => q
          .Bool(b =>
          {
-             // ساخت Should برای هر پیشنهاد
+             //build SHOULD by each suggest
              foreach (var suggested in suggestedNames)
              {
                  b.Should(sh => sh.Match(m => m
