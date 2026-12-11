@@ -18,7 +18,7 @@ builder.Services.AddSwaggerGen();
 // -----------------------------
 var settings = new ConnectionSettings(new Uri("http://localhost:9200"))
     .BasicAuthentication("elastic", "changeme")
-    .DefaultIndex("products") // ایندکس پیش‌فرض برای همه عملیات
+    .DefaultIndex("products") 
     .DisableDirectStreaming();
 var client = new ElasticClient(settings);
 builder.Services.AddSingleton<IElasticClient>(client);
